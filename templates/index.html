@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>God's Eye | Sentinel AI</title>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --bg-dark: #0b1121; --bg-panel: #151e32; --primary: #3b82f6; --danger: #ef4444; --success: #10b981; --text-main: #f8fafc; --text-muted: #94a3b8; --border: #1e293b; }
+        ::-webkit-scrollbar { width: 8px; } ::-webkit-scrollbar-track { background: var(--bg-dark); } ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        body { margin: 0; background: var(--bg-dark); color: var(--text-main); font-family: 'Inter', sans-serif; display: flex; height: 100vh; overflow: hidden; user-select: none; }
+        
+        .sidebar { width: 260px; background: var(--bg-panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 24px; flex-shrink: 0; }
+        .main { flex: 1; padding: 32px; overflow-y: auto; position: relative; }
+        .section { display: none; animation: fadeIn 0.3s ease; } .section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* ALERT POPUP */
+        .alert-popup {
+            position: fixed; top: 20px; right: 20px; width: 320px;
+            background: rgba(20, 0, 0, 0.95); border: 2px solid var(--danger);
+            border-radius: 12px; padding: 20px; z-index: 9999;
+            display: none; box-shadow: 0 0 20px rgba(239, 68, 68, 0.5);
+            animation: slideIn 0.3s ease-out;
+        }
+        @keyframes slideIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
+        
+        .alert-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1px solid var(--danger); padding-bottom: 5px; }
+        .alert-title { color: var(--danger); font-weight: 700; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+        .alert-img { width: 100%; height: 180px; object-fit: cover; border-radius: 8px; border: 1px solid var(--danger); margin-bottom: 10px; background: #000; }
+        .alert-info { font-size: 0.9rem; color: white; line-height: 1.5; }
+        .alert-info span { color: var(--text-muted); }
+
+        /* UI ELEMENTS */
+        .brand { font-size: 1.4rem; font-weight: 700; display: flex; align-items: center; gap: 12px; margin-bottom: 40px; } .brand span { color: var(--primary); }
+        .menu-item { padding: 12px 16px; margin-bottom: 8px; color: var(--text-muted); cursor: pointer; border-radius: 8px; display: flex; align-items: center; gap: 12px; transition: 0.2s; font-weight: 500; }
+        .menu-item:hover { background: rgba(59, 130, 246, 0.1); color: var(--primary); } .menu-item.active { background: var(--primary); color: white; }
+
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; } .title { font-size: 2rem; font-weight: 700; letter-spacing: -1px; }
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-bottom: 30px; }
+        .card { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 16px; padding: 24px; }
+        .card h3 { margin: 0 0 10px 0; color: var(--text-muted); font-size: 0.85rem; text-transform: uppercase; } .card .value { font-size: 3rem; font-weight: 700; }
+        
+        .table-container { background: var(--bg-panel); border-radius: 16px; overflow: hidden; border: 1px solid var(--border); }
+        table { width: 100%; border-collapse: collapse; text-align: left; } th { background: #0f172a; padding: 16px; color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; } td { padding: 16px; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+        
+        .cam-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(450px, 1fr)); gap: 24px; }
+        .cam-card { background: black; border-radius: 16px; overflow: hidden; position: relative; aspect-ratio: 16/9; border: 1px solid var(--border); }
+        .cam-card img { width: 100%; height: 100%; object-fit: cover; }
+        .cam-overlay { position: absolute; bottom: 0; left: 0; right: 0; padding: 20px; background: linear-gradient(to top, rgba(0,0,0,0.9), transparent); display: flex; justify-content: space-between; align-items: flex-end; }
+
+        .btn { padding: 10px 20px; border-radius: 8px; border: none; cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; }
+        .btn-primary { background: var(--primary); color: white; }
+        
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); display: none; justify-content: center; align-items: center; z-index: 1000; }
+        .modal { background: var(--bg-panel); padding: 30px; border-radius: 16px; width: 400px; border: 1px solid var(--border); }
+        .form-input { width: 100%; padding: 10px; background: var(--bg-dark); border: 1px solid var(--border); color: white; border-radius: 8px; box-sizing: border-box; margin-bottom: 15px; }
+        
+        /* TARGETS */
+        .target-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 24px; }
+        .target-card { background: var(--bg-panel); padding: 20px; border-radius: 16px; text-align: center; border: 1px solid var(--border); position: relative; }
+        .target-img { width: 100px; height: 100px; border-radius: 50%; object-fit: cover; margin-bottom: 15px; border: 3px solid var(--primary); }
+        .delete-target-btn { position: absolute; top: 10px; right: 10px; background: transparent; border: none; color: var(--danger); cursor: pointer; opacity: 0.6; transition: 0.2s; }
+        .delete-target-btn:hover { opacity: 1; transform: scale(1.1); }
+
+        /* ANALYZER */
+        .upload-area { border: 2px dashed var(--border); border-radius: 12px; padding: 40px; text-align: center; color: var(--text-muted); cursor: pointer; transition: 0.2s; }
+        .upload-area:hover { border-color: var(--primary); color: var(--primary); background: rgba(59, 130, 246, 0.05); }
+        .results-list { margin-top: 20px; }
+        .result-item { display: flex; align-items: center; gap: 15px; background: var(--bg-panel); padding: 15px; border-radius: 12px; margin-bottom: 10px; border: 1px solid var(--border); }
+        .result-thumb { width: 80px; height: 80px; border-radius: 8px; object-fit: cover; border: 1px solid var(--success); }
+    </style>
+</head>
+<body>
+    
+    <div id="alertPopup" class="alert-popup">
+        <div class="alert-header">
+            <div class="alert-title"><i data-lucide="alert-circle"></i> TARGET DETECTED</div>
+        </div>
+        <img id="alertImg" class="alert-img" src="" alt="Capture">
+        <div class="alert-info">
+            <div><span>Name:</span> <b id="alertName">...</b></div>
+            <div><span>Camera:</span> <b id="alertCam">...</b></div>
+            <div><span>Time:</span> <b id="alertTime">...</b></div>
+            <div><span>Match:</span> <b id="alertScore" style="color:var(--success)">...</b></div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="addModal">
+        <div class="modal">
+            <h2>Add New Target</h2>
+            <input type="text" id="targetName" class="form-input" placeholder="Name">
+            <input type="file" id="targetFile" class="form-input">
+            <button class="btn btn-primary" style="width:100%" onclick="uploadTarget()">Upload File</button>
+            <div style="margin:20px 0;text-align:center;color:gray">- OR -</div>
+            <button class="btn btn-primary" style="width:100%;background:none;border:1px solid var(--border)" onclick="captureTarget()">Capture from Live Camera</button>
+            <button class="btn btn-primary" style="width:100%;margin-top:15px;background:var(--danger)" onclick="closeModal()">Cancel</button>
+        </div>
+    </div>
+
+    <div class="sidebar">
+        <div class="brand"><i data-lucide="eye"></i> God's Eye <span>Sentinel</span></div>
+        <div class="menu-item active" onclick="showTab('dashboard', this)"><i data-lucide="layout-dashboard"></i> Dashboard</div>
+        <div class="menu-item" onclick="showTab('live', this)"><i data-lucide="cctv"></i> Live Feed</div>
+        <div class="menu-item" onclick="showTab('recordings', this)"><i data-lucide="folder-lock"></i> Recordings</div>
+        <div class="menu-item" onclick="showTab('analyzer', this)"><i data-lucide="video"></i> Footage Analyzer</div>
+        <div class="menu-item" onclick="showTab('targets', this)"><i data-lucide="users"></i> Targets</div>
+        <div class="menu-item" onclick="showTab('timeline', this)"><i data-lucide="activity"></i> Timeline</div>
+    </div>
+
+    <div class="main">
+        <div id="dashboard" class="section active">
+            <div class="header"><div class="title">Command Center</div><div style="color:var(--success);font-weight:600">● Online</div></div>
+            <div class="stats-grid">
+                <div class="card"><h3>Targets</h3><div class="value" style="color:var(--primary)" id="total-targets">0</div></div>
+                <div class="card"><h3>Found</h3><div class="value" style="color:var(--success)" id="found-targets">0</div></div>
+                <div class="card"><h3>Cams</h3><div class="value" id="active-cams">0</div></div>
+            </div>
+            <div class="table-container">
+                <table><thead><tr><th>Time</th><th>Name</th><th>Cam</th><th>Score</th><th>Status</th></tr></thead><tbody id="detection-table"></tbody></table>
+            </div>
+        </div>
+
+        <div id="live" class="section">
+            <div class="header"><div class="title">Live Surveillance</div></div>
+            <div class="cam-grid">
+                {% for cam_id in cam_indices %}
+                <div class="cam-card">
+                    <img src="{{ url_for('video_feed', cam_id=cam_id) }}">
+                    <div class="cam-overlay"><div><span style="font-weight:700;display:block">CAM-{{ cam_id }}</span><span style="color:var(--success);font-size:0.8rem">● LIVE</span></div></div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div id="recordings" class="section">
+            <div class="header"><div class="title">Evidence</div><button class="btn btn-primary" onclick="loadRecordings()"><i data-lucide="refresh-cw"></i></button></div>
+            <div class="table-container"><table><thead><tr><th>File</th><th>Size</th><th>Action</th></tr></thead><tbody id="rec-table"></tbody></table></div>
+        </div>
+
+        <div id="analyzer" class="section">
+            <div class="header"><div class="title">Footage Analyzer</div></div>
+            <div class="upload-area" onclick="document.getElementById('videoInput').click()">
+                <i data-lucide="upload-cloud" size="48"></i>
+                <h3>Click to Upload Video</h3>
+                <p>Scanning runs in background.</p>
+                <input type="file" id="videoInput" accept="video/*" style="display:none" onchange="analyzeVideo(this)">
+            </div>
+            <div id="analyzer-status" style="margin-top:20px; display:none; color:var(--primary); font-weight:600"><i data-lucide="loader-2" class="spin"></i> Scanning video...</div>
+            <div id="analyzer-results" class="results-list"></div>
+        </div>
+
+        <div id="targets" class="section">
+            <div class="header"><div class="title">Targets</div><button class="btn btn-primary" onclick="openModal()"><i data-lucide="user-plus"></i> Add</button></div>
+            <div class="target-grid" id="target-gallery"></div>
+        </div>
+
+        <div id="timeline" class="section">
+            <div class="header"><div class="title">Timeline</div></div>
+            <div class="card" id="timeline-container" style="min-height:300px"></div>
+        </div>
+    </div>
+
+    <script>
+        lucide.createIcons();
+        let lastAlertTime = ""; 
+
+        function showTab(id, el) {
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.menu-item').forEach(m => m.classList.remove('active'));
+            document.getElementById(id).classList.add('active'); el.classList.add('active');
+            if(id === 'recordings') loadRecordings(); if(id === 'targets') loadTargets(); if(id === 'timeline') loadTimeline();
+        }
+
+        function updateDashboard() {
+            fetch('/api/stats').then(r => r.json()).then(data => {
+                document.getElementById('total-targets').innerText = data.total_targets;
+                document.getElementById('found-targets').innerText = data.found_targets;
+                document.getElementById('active-cams').innerText = data.active_cams;
+
+                const tb = document.getElementById('detection-table');
+                if(tb) {
+                    tb.innerHTML = "";
+                    data.logs.forEach(l => {
+                        tb.innerHTML += `<tr><td style="color:#94a3b8">${l.time}</td><td style="font-weight:600;color:white">${l.name}</td><td>${l.cam}</td><td>${l.score}%</td><td style="color:#ef4444">• DETECTED</td></tr>`;
+                    });
+                }
+
+                // ALERT LOGIC (Dashboard Only)
+                const latest = data.latest_log;
+                if(latest && latest.time !== lastAlertTime) {
+                    lastAlertTime = latest.time;
+                    showAlert(latest);
+                }
+            });
+        }
+        setInterval(updateDashboard, 1500);
+
+        function showAlert(log) {
+            if (!document.getElementById('dashboard').classList.contains('active')) return;
+            document.getElementById('alertName').innerText = log.name;
+            document.getElementById('alertCam').innerText = log.cam;
+            document.getElementById('alertTime').innerText = log.time;
+            document.getElementById('alertScore').innerText = log.score + "%";
+            document.getElementById('alertImg').src = log.snapshot;
+            const popup = document.getElementById('alertPopup');
+            popup.style.display = 'block';
+            setTimeout(() => { popup.style.display = 'none'; }, 5000);
+        }
+
+        function analyzeVideo(input) {
+            if(input.files && input.files[0]) {
+                const file = input.files[0];
+                const status = document.getElementById('analyzer-status');
+                const results = document.getElementById('analyzer-results');
+                status.style.display = 'block'; results.innerHTML = ""; 
+                const fd = new FormData(); fd.append('file', file);
+                fetch('/analyze_video', { method: 'POST', body: fd }).then(r => r.json()).then(res => {
+                    status.style.display = 'none';
+                    if(res.status === 'success') {
+                        if(res.results.length === 0) results.innerHTML = "<p style='text-align:center;color:gray'>No targets found.</p>";
+                        else res.results.forEach(item => {
+                            results.innerHTML += `<div class="result-item"><img src="${item.snapshot}" class="result-thumb"><div><div style="font-weight:700; font-size:1.1rem">${item.name}</div><div style="color:var(--text-muted)">Timestamp: <b style="color:white">${item.timestamp}</b></div></div></div>`;
+                        });
+                    } else alert('Analysis failed');
+                });
+            }
+        }
+
+        function loadRecordings() { fetch('/api/recordings').then(r=>r.json()).then(files=>{ const tb=document.getElementById('rec-table'); tb.innerHTML=""; files.forEach(f=>tb.innerHTML+=`<tr><td>${f.filename}</td><td>${f.size}</td><td><a href="/download_video/${f.filename}" style="color:var(--primary);margin-right:10px"><i data-lucide="download"></i></a><button onclick="deleteVideo('${f.filename}')" style="background:none;border:none;cursor:pointer;color:var(--danger)"><i data-lucide="trash-2"></i></button></td></tr>`); lucide.createIcons(); }); }
+        function deleteVideo(f) { if(confirm("Delete?")) fetch(`/delete_video/${f}`,{method:'DELETE'}).then(r=>r.json()).then(res=>{ if(res.status=='error') alert(res.msg); else loadRecordings(); }); }
+        
+        function loadTargets() { fetch('/api/targets').then(r=>r.json()).then(ts=>{ const g=document.getElementById('target-gallery'); g.innerHTML=""; ts.forEach(t=>{ g.innerHTML+=`<div class="target-card"><button class="delete-target-btn" onclick="deleteTarget('${t.name}')"><i data-lucide="trash-2"></i></button><img src="${t.url}" class="target-img"><div style="font-weight:600">${t.name}</div></div>`; }); lucide.createIcons(); }); }
+        function deleteTarget(name) { if(confirm(`Delete '${name}'?`)) fetch(`/delete_target/${name}`, { method: 'DELETE' }).then(r => r.json()).then(res => { if(res.status === 'success') loadTargets(); else alert(res.msg); }); }
+        
+        function openModal(){ document.getElementById('addModal').style.display='flex'; }
+        function closeModal(){ document.getElementById('addModal').style.display='none'; }
+        function uploadTarget(){ const fd=new FormData(); fd.append('name',document.getElementById('targetName').value); fd.append('file',document.getElementById('targetFile').files[0]); fetch('/add_target_upload',{method:'POST',body:fd}).then(r=>r.json()).then(res=>{ if(res.status=='success'){ closeModal(); loadTargets(); alert('Added!'); }}); }
+        function captureTarget(){ const fd=new FormData(); fd.append('name',document.getElementById('targetName').value); fetch('/add_target_capture',{method:'POST',body:fd}).then(r=>r.json()).then(res=>{ if(res.status=='success'){ closeModal(); loadTargets(); alert('Captured!'); } else alert(res.msg); }); }
+        function loadTimeline(){ fetch('/api/timeline').then(r=>r.json()).then(data=>{ const c=document.getElementById('timeline-container'); c.innerHTML=""; for(const [n,ev] of Object.entries(data)){ let html=`<h3 style="color:var(--primary);margin-top:20px;border-bottom:1px solid var(--border)">${n}</h3>`; ev.forEach(e=>html+=`<div style="padding:10px;border-left:2px solid var(--primary);margin:10px 0 10px 10px"><div style="color:gray;font-size:0.8rem">${e.time}</div><div>Spotted on <b>${e.cam}</b></div></div>`); c.innerHTML+=html; } }); }
+        
+        updateDashboard();
+    </script>
+</body>
+</html>
